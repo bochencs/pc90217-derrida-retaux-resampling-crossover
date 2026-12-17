@@ -97,4 +97,54 @@ theorem no_dyadic_loss (f : ℕ → ℝ) (M δ : ℝ) (hδ : 0 < δ)
   obtain ⟨i, hi⟩ := exists_nat_gt (M / δ)
   exact (not_lt_of_ge ((grow i).trans (bound i))) ((div_lt_iff₀ hδ).mp hi)
 
+
+/-- Section 7.2. Bound the whole contribution of one diagonal by a
+multiple of its preserved moment. The mass h is already divided by the
+tree product. The hypothesis allows an arbitrary complex phase. -/
+theorem diagonal_majorant {h : ℕ → ℝ} {c : ℕ → ℂ} {M B : ℝ}
+    (hn : ∀ k, 0 ≤ h k)
+    (hm : HasSum (fun k : ℕ => ((k:ℝ)+1)*h k) M)
+    (hc : ∀ k : ℕ, ‖c k‖ ≤ B*((k:ℝ)+1)) :
+    Summable (fun k => c k * (h k : ℂ)) ∧
+    ‖∑' k, c k * (h k : ℂ)‖ ≤ B*M := by
+  have major : ∀ k : ℕ, ‖c k * (h k : ℂ)‖ ≤ B*(((k:ℝ)+1)*h k) := by
+    intro k
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hn k), ← mul_assoc]
+    exact mul_le_mul_of_nonneg_right (hc k) (hn k)
+  have hs := (hm.mul_left B).summable.of_norm_bounded major
+  exact ⟨hs, hs.hasSum.norm_le_of_bounded (hm.mul_left B) major⟩
+
+/-- A bounded coefficient error costs only the unweighted mass V.
+The main term is the exact shifted first moment times z. -/
+theorem diagonal_remainder {h : ℕ → ℝ} {c : ℕ → ℂ} {V M E : ℝ} {z S : ℂ}
+    (hn : ∀ k, 0 ≤ h k) (hv : HasSum h V)
+    (hm : HasSum (fun k : ℕ => ((k:ℝ)+1)*h k) M)
+    (hc : ∀ k : ℕ, ‖c k - z*((k:ℂ)+1)‖ ≤ E)
+    (hs : HasSum (fun k => c k * (h k : ℂ)) S) :
+    ‖S - z * (M : ℂ)‖ ≤ E*V := by
+  have hz := (Complex.ofRealCLM.hasSum hm).mul_left z
+  apply (hs.sub hz).norm_le_of_bounded (hv.mul_left E)
+  intro k
+  change ‖c k * (h k : ℂ) - z * (↑(((k:ℝ)+1)*h k) : ℂ)‖ ≤ E*h k
+  rw [Complex.ofReal_mul, Complex.ofReal_add, Complex.ofReal_natCast,
+      Complex.ofReal_one, ← mul_assoc, ← sub_mul, norm_mul,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hn k)]
+  exact mul_le_mul_of_nonneg_right (hc k) (hn k)
+
+/-- Uniform first-moment error for the moving part of the threshold sum
+below position K, given the mass estimate from the killed walk. -/
+theorem low_positions {h : ℕ → ℝ} {K : ℕ} {D : ℝ}
+    (hn : ∀ k, 0 ≤ h k) (hs : Summable h) (hv : ∑' k, h k ≤ D) :
+    ∑ k ∈ Finset.range K, ((k:ℝ)+1) * h k ≤ (K:ℝ)*D := by
+  calc
+    _ ≤ ∑ k ∈ Finset.range K, (K:ℝ) * h k := by
+      apply Finset.sum_le_sum
+      intro k hk
+      have hk' : k + 1 ≤ K := Finset.mem_range.mp hk
+      exact mul_le_mul_of_nonneg_right (by exact_mod_cast hk') (hn k)
+    _ ≤ _ := by
+      rw [← Finset.mul_sum]
+      exact mul_le_mul_of_nonneg_left ((hs.sum_le_tsum _ (fun i _ => hn i)).trans hv)
+        (Nat.cast_nonneg K)
+
 end PC90217

@@ -2,25 +2,26 @@
 set -eu
 cd "$(dirname "$0")"
 export TMPDIR="${TMPDIR:-/tmp}"
-LEAN_PATH="${LEAN_PATH:-}"
-if [ -n "${MATHLIB_CACHE:-}" ] && [ -d "$MATHLIB_CACHE" ]; then
-  [ -d "$MATHLIB_CACHE/build/lib/lean" ] && LEAN_PATH="$MATHLIB_CACHE/build/lib/lean"
-  for p in "$MATHLIB_CACHE"/packages/*/.lake/build/lib/lean; do
-    [ -d "$p" ] && LEAN_PATH="${LEAN_PATH:+$LEAN_PATH:}$p"
-  done
-elif [ -d ".lake/packages" ]; then
-  [ -d ".lake/build/lib/lean" ] && LEAN_PATH=".lake/build/lib/lean"
-  for p in .lake/packages/*/.lake/build/lib/lean; do
-    [ -d "$p" ] && LEAN_PATH="${LEAN_PATH:+$LEAN_PATH:}$p"
-  done
+MATHLIB_CACHE="${MATHLIB_CACHE:-.lake}"
+LEAN_PATH=""
+for dir in "$MATHLIB_CACHE"/packages/*/.lake/build/lib/lean "$MATHLIB_CACHE/build/lib/lean"; do
+  if [ -d "$dir" ]; then
+    LEAN_PATH="${LEAN_PATH:+$LEAN_PATH:}$dir"
+  fi
+done
+if [ -z "$LEAN_PATH" ]; then
+  echo "Mathlib cache unavailable. Run lake exe cache get or set MATHLIB_CACHE." >&2
+  exit 1
 fi
 export LEAN_PATH
-leanbin="${LEAN_BIN:-$HOME/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean}"
-if [ ! -x "$leanbin" ]; then
-  leanbin="$(command -v lean)"
+lean="${LEAN_BIN:-$HOME/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean}"
+if [ ! -x "$lean" ]; then
+  lean="$(command -v lean)"
 fi
-"$leanbin" --version
-{
-  cat PC90217.lean
-  awk '/^(theorem|lemma) /{print "#print axioms PC90217." $2}' PC90217.lean
-} | "$leanbin" -j1 --stdin
+version=$("$lean" --version)
+printf '%s\n' "$version"
+case "$version" in
+  "Lean (version 4.35.0,"*) ;;
+  *) echo "Lean 4.35.0 required." >&2; exit 1 ;;
+esac
+exec "$lean" -j1 -DwarningAsError=true PC90217.lean

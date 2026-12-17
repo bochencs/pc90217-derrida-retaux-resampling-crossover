@@ -1,36 +1,49 @@
-# Full Resampling Crossover for Critical Survival in the Heavy-Tailed Derrida–Retaux Model
+# PC-90217 · Resampling critical Derrida–Retaux trees
 
-**PC-90217 · Statistical physics & disordered systems**
+[Written proof](PROOF.md) · [Problem statement](https://github.com/OpenRSI-Foundation/physics-commons/issues/2071) · [Review](https://github.com/OpenRSI-Foundation/physics-commons/issues/2294) · [Verification transcript](outputs/verification_output.txt)
 
-Consider the binary hierarchical Derrida–Retaux recursion $X_{j+1} = (X_{j,1} + X_{j,2} - 1)^+$ initialized at the $2^n$ leaves with independent copies of a critical heavy-tailed nonnegative integer law $X_0$ satisfying
+> **What is verified.** The limits $n\to∞$, $j\to∞$ and $s\to∞$ rest on the written argument in [PROOF.md](PROOF.md), §§2–9. `PC90217.lean` checks ten auxiliary algebraic and analytic lemmas. `verify_pc90217.py` and `two_family_threshold_crosscheck.py` check identities, exact finite-tree quantities, correlation enclosures through $n=50$ and finite truncations. The threshold windows through height 192 concern only part of the arrays. **None of the three programs verifies the limiting results.**
 
-$$\mathbb{E}\big[(X_0 - 1)2^{X_0}\big] = 0, \qquad 2^k \Pr(X_0 = k) \sim c\, k^{-(2 + b)} \quad (k \to \infty), \qquad c > 0,\quad 0 < b \le 2.$$
+## Result
 
-Let $q_n = \Pr(X_n > 0)$ and $P_n = \prod_{j=0}^{n-1} \mathbb{E}[2^{X_j}]$, and for fixed $s \ge 0$ let $X'_n$ be the root energy after independently retaining each leaf with probability $z = \exp(-s / P_n)$ and redrawing otherwise.
+Place independent copies of a nonnegative integer $X_0$ at the leaves of a complete binary tree of depth $n$. Merge by $(x+y-1)^+$. Assume
 
-We prove unconditionally that **for every such initial law (including the logarithmic borderline $b = 2$)** there exists a continuous function $C : [0, \infty) \to [0, 1]$ with $C(0) = 1$, $0 < C(s) < 1$ for $0 < s < \infty$, and $\lim_{s \to \infty} C(s) = 0$ such that
+$$
+ \mathbb E[(X_0-1)2^{X_0}]=0,\qquad
+ 2^k\Pr(X_0=k)\sim c k^{-2-b},\qquad c>0,\quad 0<b\le2 .
+$$
 
-$$\lim_{n \to \infty} C_n(s) = \lim_{n \to \infty} \frac{\Pr(X_n > 0,\; X'_n > 0) - q_n^2}{q_n(1 - q_n)} = C(s) \qquad \text{for every fixed } s \ge 0,$$
+Write $q_n=\Pr(X_n>0)$ and $P_n=\prod_{j<n}\mathbb E[2^{X_j}]$. Independently retain each leaf with probability $e^{-s/P_n}$ and redraw the rest. Let $X'_n$ denote the resulting root energy.
 
-realized as the Laplace transform $C(s) = \mathbb{E}[e^{-s W}]$ of a unique probability law on $(0, \infty)$.
+The proof gives an affirmative answer under these assumptions alone. There is a probability law with $0<W<∞$ almost surely such that, for each fixed $s\ge0$,
 
-## Proof Architecture
+$$
+ \frac{\Pr(X_n>0,X'_n>0)-q_n^2}{q_n(1-q_n)}
+ \longrightarrow C(s)=\mathbb E e^{-sW}.
+$$
 
-[PROOF.md](PROOF.md) establishes the theorem in nine sections:
+Thus $C$ is continuous, $C(0)=1$, and $0<C(s)<1$ for finite $s>0$. The limit as $s\to∞$ is zero **after** taking the depth limit.
 
-1. **Conjugate-circle tilt and single-copy string uniqueness (§§2–4):** Because any retained leaf makes $\mathbb{E}[u^{X_j} v^{X'_j}]$ diverge whenever $uv > 2$, we work on the conjugate boundary circle $(u, v) = (\sqrt{2} e^{-i\theta}, \sqrt{2} e^{i\theta})$, where $B_j(k, l) = 2^{(k+l)/2}\Pr(X_j = k, X'_j = l) \le 2^{-|k-l|/2} w_j(\max(k, l))$. Single-copy product bounds $P_j \asymp (j+1)^b / L(j+1)$ and Krein–Kotani string inverse spectral uniqueness (`arXiv:1304.6786v1`, Theorem 1) identify the marginal scaling limit $u(t, x)$ and $n^2 q_n \to b(b+2)/2$ across all $0 < b \le 2$.
-2. **Difference-frequency coalescence equations and threshold entrance data (§§5–7):** Fourier transformation over $d = l - k \in \mathbb{Z}$ produces continuous real nonnegative profiles $0 \le F_s(t, x; \theta) \le u(t, x)$ solving the coalescence integral equation (17) at every frequency $\theta \in [-\pi, \pi]$. Marked open-leaf second-moment bounds control the quadratic noise remainder while exact transport of nested threshold covariances $L_j(k, k+d)$ identifies the small-time first-moment deficit $M_1(u - F_s)(t) = s\,\kappa(\theta)t^b + O(s^2 t^{2b})$ with $\kappa(\theta) > 0$ strictly positive (25).
-3. **Dyadic overlap uniqueness, large-noise vanishing, and tightness (§§8–9):** A dyadic-time positivity overlap bound on $[R, R+1]$ forces uniqueness of $F_s$ from its leading first-moment entrance coefficient, yielding exact dilation $F_s(t, x; \theta) = t^{-2} F_{s t^b}(1, x/t; \theta)$ and Poisson-kernel recovery of $C(s)$ (32). Passing $s \to \infty$ in the limiting profiles gives $0 = \frac{d}{dt} M_1 f_\infty = (m - 1) a_0 / t$ with $m < 1$, forcing $F_\infty(1, 0; \theta) = 0$ and $\lim_{s \to \infty} C(s) = 0$; open-leaf first-moment tightness of $K_n / P_n$ then yields continuity at $s = 0$ and $0 < C(s) < 1$ on $(0, \infty)$.
+## Guide for reviewers
 
-## Offline Verification
+| Question | Where the proof resolves it |
+|---|---|
+| Which single-copy asymptotics are assumed? | None. §§3–5 prove the product bounds, compactness at the first positive lattice layer, transform entrance data, spectral identification, local limit, survival equivalent and marked estimates. §4.3 specifies the [published string theorem](https://doi.org/10.1215/21562261-2366094). Proposal notes and working manuscripts are credited for ideas. |
+| What happens at $b=2$? | §4.2 isolates the logarithmic divergence. §4.5 gives $u(t,x)=4t^{-2}e^{-2x/t}$ and $P_n\sim 3n^2/(2c\log(e+n))$. In the full range, $n^2 q_n\to b(b+2)/2$. |
+| Are the bounds uniform in the extraction? | §6.1 derives (19) from the noise projections. §§5 and 7.1 give the constants in (21) with only first and second marked moments. |
+| Can the threshold sum be passed to the limit? | §§7.2–7.4 show why a fixed cutoff fails. They control a growing cutoff, sum the diagonal errors geometrically, prove an $O((j+1)^{-1})$ error in (25) uniform in frequency, and give a strictly positive lower bound for $\kappa$. |
+| How are different limits and a zero atom excluded? | §8 proves uniqueness by overlap on a doubled time interval. §9 proves high-noise decay at the boundary as well as almost everywhere and concludes by tightness. |
 
-Exact symbolic identities, conditional-covariance transport checks, 64 outward-rounded dyadic interval enclosures at depths $n \in \{35, 40, 45, 50\}$ (width $< 10^{-18}$), formal verification of [PC90217.lean](PC90217.lean) in Lean 4.35.0 (Mathlib `v4.35.0`, standard axioms only), and 3,512 two-family threshold checks:
+## Reproduce the checks
 
-```sh
-python3 -B verify_pc90217.py --grid
+Use Python 3.12 with SymPy and NumPy installed in the selected environment. The recorded versions are 1.14.0 and 2.5.5 respectively. Use Lean and Mathlib 4.35.0. For an existing cache set `MATHLIB_CACHE` to the `.lake` directory containing `packages/mathlib` and its compiled dependencies. Otherwise run `lake exe cache get` from the repository with the pinned toolchain. The checks below run offline once dependencies are available.
+
+~~~sh
 sh check_lean.sh
-python3 -B two_family_threshold_crosscheck.py
+python3 -I -B verify_pc90217.py
+python3 -I -B verify_pc90217.py --grid
+python3 -I -B two_family_threshold_crosscheck.py
 shasum -a 256 -c SHA256SUMS.txt
-```
+~~~
 
-If Mathlib `.olean` artifacts are not pre-populated in `MATHLIB_CACHE`, run `lake exe cache get && lake build` before `sh check_lean.sh`.
+The Lean script treats warnings as errors and checks the axiom list for each theorem. The first Python script checks four depth-50 enclosures by default, or 64 enclosures with the grid option. Its additional tests cover 4,632 finite threshold windows and 76,242 floating coefficient samples. The second script tests 3,512 exact threshold entries, 24 exact survival polynomials and independent enclosures. Underscores group digits in its output. [Section 10](PROOF.md#10-reproducible-finite-checks) distinguishes exact computations, outward intervals and floating diagnostics.

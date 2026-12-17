@@ -137,7 +137,14 @@ def poly_bounds(coeff,scale,x):
     lo,hi,S=expbounds(x)
     def value(v):
         return Q(sum(c*v**i*S**(len(coeff)-1-i) for i,c in enumerate(coeff)),scale*S**(len(coeff)-1))
-    return value(lo),value(hi)
+    lower, upper = value(lo), value(hi)
+    # Normalized survival spectrum. Test (18) and the two sides of
+    # (23) against the WHOLE enclosure at this particular finite x.
+    m1 = Q(sum(i*v for i,v in enumerate(coeff)),scale)
+    m2 = Q(sum(i*i*v for i,v in enumerate(coeff)),scale)
+    assert 0 <= lower <= upper <= 1
+    assert 0 <= x*m1-1+lower and x*m1-1+upper <= x*x*m2/2
+    return lower,upper
 
 # Exact finite truncation of sum_r Var(sum_{k>=r} alpha^k 1_{X>k})
 # and all its Fourier coefficients with Gaussian integer spot checks. Capped leaf, threshold support [0,c).
@@ -173,7 +180,7 @@ def exact_kappa(F,b2,c=18):
 
 def infinite_gaussian(F,b2,c=144):
     """Two rigorous infinite-law intervals for kappa at pi/4 and 3pi/4.
-    Use exact algebra in Z[i] with cleared denominators. See report for tails.
+    Use exact algebra in Z[i] with cleared denominators. See Section 10 of PROOF.md for the tail estimates.
     """
     assert c%2==0
     aa,D=ints([a(F,b2,k) for k in range(1,2*c+3)])
@@ -300,7 +307,7 @@ def show(intervals):
         assert 0<lo<=hi<last and hi-lo<Q(1,10**14)
         last=lo
         scale=10**16
-        results.append(str(int(lo*scale))+'..'+str(int(ceil(hi*scale))))
+        results.append(f'{int(lo*scale):_}..{int(ceil(hi*scale)):_}')
     assert len(results)==len(noises)
     return ' '.join(results)
 
@@ -386,7 +393,7 @@ def diagnostic(F,b2):
 noises=[Q(1,10),Q(1),Q(10),Q(100)]
 if __name__=='__main__':
     symbols()
-    print('All C intervals in units of 1e-16 for s=.1,1,10,100. Endpoints rounded outward.')
+    print('All C intervals in units of 1e-16 for s=.1,1,10,100. Endpoints rounded outward. Underscores group digits.')
     total=0
     for F in 'AB':
         for b2 in (1,2,3,4):
@@ -399,6 +406,7 @@ if __name__=='__main__':
                 print('Exact polynomial',F,b2/2,n,'E[K]/P %.7g'%float(Q(sum(i*x for i,x in enumerate(co)),scale)/P),
                       show(poly_bounds(co,scale,s/P) for s in noises),flush=True)
             diagnostic(F,b2)
+    print('Finite spectral inequalities passed for 24 polynomials at four noise values each.')
     print('Exact threshold checks',total,'including initial arrays. 8 exact finite kappa coefficient tests.')
     for F in ('A','B','control'):
         for b2 in (1,2,3,4):

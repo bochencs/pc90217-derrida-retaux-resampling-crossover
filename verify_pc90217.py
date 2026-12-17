@@ -236,10 +236,107 @@ def finite_intervals(grid):
                 count+=1
     print(count,"outward enclosures verified with unrounded widths below 10^-18.")
 
+def diagonal_windows():
+    """Outward enclosures of finite windows in the threshold proof.
+
+    Use W_j(k) = w_j(k), H_j^d(k) = 2^(d/2) L_j(k,k+d)/P_j.
+    These are NOT capped laws. Entry k only needs entries through k+1
+    at the previous step. All stored integers are in units 1/T.
+    """
+    depth, length = 192, 256
+    ds = (0,1,2,7,16,33)
+    T = 1 << 384
+    block = len(str(16*T*T))
+
+    def packed(v):
+        check(min(v) >= 0 and sum(v) <= 4*T, 'convolution radix')
+        return Decimal(''.join(str(y).zfill(block) for y in reversed(v)))
+
+    def shifted(x, y, size, den, div):
+        # Order 1 through size-1 of the exact product. Each coefficient
+        # is bounded by the product of the two masses, at most 16 T^2.
+        with localcontext() as ctx:
+            ctx.prec = ctx.Emax = 2*size*block+10
+            ctx.traps[Inexact] = ctx.traps[Rounded] = True
+            digits = str(x*y).zfill((2*size-1)*block)
+        check(len(digits) == (2*size-1)*block, 'polynomial length')
+        return [div(int(digits[-(i+1)*block:-i*block]),den)
+                for i in range(1,size)]
+
+    count = 0
+    for b2 in range(1,5):
+        a = [0]+[isqrt(T*T//(k**b2)) for k in range(1,length+max(ds)+4)]
+        d = [0]+[a[k]-2*a[k+1]+a[k+2] for k in range(1,len(a)-2)]
+        # d_k has error at most 2 units. Each directed endpoint uses
+        # the opposite bound for every subtraction and denominator.
+        sides = []
+        for sign,div in [(-1,int.__floordiv__),(1,up)]:
+            g = 2*T-a[2]+min(sign,0)
+            w = [T-d[1]+2*sign]+[2*d[k]-d[k+1]+6*sign for k in range(1,length)]
+            H = [[div((d[k+r+1]+2*sign)*((T<<k)-d[k+1]+2*sign),T<<k)
+                  for k in range(length)] for r in ds]
+            sides.append((g,w,H,div))
+        jumps = []
+        for j in range(depth+1):
+            gl,wl,Hl,_ = sides[0]
+            gu,wu,Hu,_ = sides[1]
+            check(T <= gl <= gu <= 2*T and len(wl)==length-j and
+                  all(0 <= x <= y for x,y in zip(wl,wu)), 'weight intervals')
+            # A finite-horizon form of (14). For a start exceeding n-m
+            # divide the trivial survival bound by the initial position.
+            m = j//2
+            survival = max([up(T,j-m+1)]+jumps[m:j])
+            for r,low,high in zip(ds,Hl,Hu):
+                check(all(0 <= x <= y for x,y in zip(low,high)), 'diagonal intervals')
+                # Positive upper sums for the window only. The full
+                # rescaled moment is at most a_{r+1} by telescoping.
+                cap = min(T,a[r+1]+1)
+                moment = sum((k+1)*v for k,v in enumerate(high))
+                check(moment <= cap, 'diagonal majorant')
+                check(T*sum(high) <= survival*cap, 'killed-walk mass bound')
+                check(sum((k+1)*v for k,v in enumerate(high[:8]))*T
+                      <= 8*survival*cap, 'low positions')
+                check(sum(high)-sum(low) < T//10**20, 'window precision')
+                count += 1
+            if j == depth:
+                break
+            jumps.append(T-(T*wl[0])//gu)
+            next_sides = []
+            for (g,w,H,div),den in zip(sides,(gu,gl)):
+                p = packed(w)
+                hnew = [shifted(p,packed(row),len(w),den,div) for row in H]
+                wnew = shifted(p,p,len(w),2*T,div)
+                wnew[0] = div(w[0]*(w[0]+w[1]),T)
+                next_sides.append((div(g*g+w[0]*w[0],2*T),wnew,hnew,div))
+            sides = next_sides
+    print(count, "outward window tests passed, heights 0..192, widths 256..64,",
+          "differences 0,1,2,7,16,33. No limit tested.")
+
+
+def coefficient_samples():
+    """Floating spot checks only. The inequalities are proved in Section 7."""
+    from cmath import exp
+    from math import pi, sqrt
+    A = 1+sqrt(2)
+    count = 0
+    for angle in [0,pi/7,pi/4,pi/2,1.97,pi]:
+        alpha = sqrt(2)*exp(1j*angle)
+        def amplitude(k):
+            return alpha*sqrt(k+1)-sqrt(k)
+        for k,r in product([*range(128),512,4096,65536],range(97)):
+            value = amplitude(k).conjugate()*amplitude(k+r)
+            check(abs(value) <= A*A*sqrt(1+r)*(k+1)*(1+1e-12), 'absolute coefficient')
+            check(abs(value-abs(alpha-1)**2*(k+1)) <= 2*A*A*(1+r), 'centered coefficient')
+            count += 1
+    print(count, "floating coefficient samples passed (diagnostic only).")
+
+
 if __name__=='__main__':
     check(sys.argv[1:] in ([],['--grid']),'expected optional --grid')
     symbolic()
     finite_algebra()
     crosscheck_packing()
+    coefficient_samples()
+    diagonal_windows()
     finite_intervals('--grid' in sys.argv)
     print("ALL VERIFICATION CHECKS PASSED")
